@@ -18,7 +18,7 @@ together.
 ```mermaid
 flowchart LR
     subgraph Browser
-        UI["Next.js 14 app"]
+        UI["Next.js 15 app"]
         BF["BlazeFace<br/>(face presence)"]
         ED["Monaco editor"]
     end
@@ -63,7 +63,7 @@ sandbox over HTTP.
 
 | Component | Location | Responsibility |
 |---|---|---|
-| Web app | `frontend/` | Next.js 14 App Router, TypeScript, Tailwind. One API client (`services/apiClient.ts`); each role area is wrapped by `RoleAreaLayout` |
+| Web app | `frontend/` | Next.js 15 App Router, TypeScript, Tailwind. One API client (`services/apiClient.ts`); each role area is wrapped by `RoleAreaLayout` |
 | API | `backend/app/api/` | Routers mounted under `/api` (`router.py`); WebSockets under `/ws` |
 | Services | `backend/app/services/` | `practice_judge` (judge), `sandbox_service` (engine client), `grading_service`, `risk_engine`, `irt_service`, `transcription_service`, `sso_service` |
 | Models | `backend/app/models/` | SQLAlchemy 2 (async). Migrations in `backend/alembic/versions/` |

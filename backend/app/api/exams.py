@@ -116,15 +116,20 @@ async def create_exam(
 
 async def candidate_may_access_exam(db: AsyncSession, exam: Exam, user: User) -> bool:
     """The rule list_exams applies to candidates: a published exam of their institution (or a
-    global one) that is either open (no staff-made enrollments) or that they are enrolled in."""
+    global one) that is either open (no staff-made enrollments) or that they are enrolled in.
+
+    A candidate without an institution whom staff enrolled may take an institution's exam: staff
+    rosters (`_cohort_candidates`) include such candidates, and enrolling them is an explicit choice.
+    A self-enrollment never crosses institutions (it requires access first)."""
     if exam.status != ExamStatus.PUBLISHED:
         return False
-    if exam.institution_id is not None and exam.institution_id != user.institution_id:
-        return False
-    enrolled = (await db.execute(select(ExamEnrollment.id).where(
+    enrollment = (await db.execute(select(ExamEnrollment.self_enrolled).where(
         ExamEnrollment.exam_id == exam.id, ExamEnrollment.candidate_id == user.id,
     ))).first()
-    if enrolled:
+    if exam.institution_id is not None and exam.institution_id != user.institution_id:
+        staff_enrolled = enrollment is not None and not enrollment.self_enrolled
+        return staff_enrolled and user.institution_id is None
+    if enrollment:
         return True
     restricted = (await db.execute(select(ExamEnrollment.id).where(
         ExamEnrollment.exam_id == exam.id, ExamEnrollment.self_enrolled.is_(False),

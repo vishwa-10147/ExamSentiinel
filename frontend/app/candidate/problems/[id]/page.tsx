@@ -166,13 +166,18 @@ export default function ProblemWorkspacePage() {
   };
 
   // ---- Run / submit -------------------------------------------------------
+  // What the editor holds right now. `code` state lags behind the editor until React re-renders,
+  // so a Run or Ctrl+Enter straight after a keystroke would otherwise send the previous text.
+  const editorRef = useRef<{ getValue: () => string } | null>(null);
+  const currentCode = useCallback(() => editorRef.current?.getValue() ?? code, [code]);
+
   const run = useCallback(async () => {
     if (!problem || busy) return;
     setBusy("run");
     setConsoleOpen(true);
     setConsoleTab("result");
     try {
-      const r = await practiceService.run(problem.slug, language, code, useCustom ? customInput : undefined, contest);
+      const r = await practiceService.run(problem.slug, language, currentCode(), useCustom ? customInput : undefined, contest);
       setResult({
         kind: "run",
         verdict: r.verdict,
@@ -190,7 +195,7 @@ export default function ProblemWorkspacePage() {
     } finally {
       setBusy(null);
     }
-  }, [problem, busy, language, code, useCustom, customInput, contest]);
+  }, [problem, busy, language, currentCode, useCustom, customInput, contest]);
 
   const submit = useCallback(async () => {
     if (!problem || busy) return;
@@ -201,7 +206,7 @@ export default function ProblemWorkspacePage() {
       const s = await practiceService.submit(
         problem.slug,
         language,
-        code,
+        currentCode(),
         () => toast("Many submissions are being judged right now - yours is queued.", { icon: "⏳" }),
         contest
       );
@@ -248,7 +253,7 @@ export default function ProblemWorkspacePage() {
     } finally {
       setBusy(null);
     }
-  }, [problem, busy, language, code, contest]);
+  }, [problem, busy, language, currentCode, contest]);
 
   // Keyboard shortcuts — refs keep Monaco's registered commands pointing at the latest handlers.
   const runRef = useRef(run);
@@ -271,6 +276,7 @@ export default function ProblemWorkspacePage() {
   }, []);
 
   const handleEditorMount = (editor: any, monaco: any) => {
+    editorRef.current = editor;
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => void runRef.current());
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.Enter, () => void submitRef.current());
   };

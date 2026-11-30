@@ -1,7 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useEffect, useState, ReactNode } from "react";
-import { apiClient, UserProfile } from "@/services/apiClient";
+import { apiClient, ApiError, UserProfile } from "@/services/apiClient";
 
 interface AuthContextType {
   user: UserProfile | null;
@@ -27,10 +27,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // Tokens kept in localStorage by older versions are discarded.
         localStorage.removeItem("access_token");
         localStorage.removeItem("refresh_token");
-        if (localStorage.getItem("user_profile")) {
-          const profile = await apiClient.getMe();
-          setUser(profile);
-          localStorage.setItem("user_profile", JSON.stringify(profile));
+        const stored = localStorage.getItem("user_profile");
+        if (stored) {
+          try {
+            const profile = await apiClient.getMe();
+            setUser(profile);
+            localStorage.setItem("user_profile", JSON.stringify(profile));
+          } catch (e) {
+            if (e instanceof ApiError && (e.status === 401 || e.status === 403)) throw e;
+            // Not a verdict on the session: the request was aborted (the page navigated away
+            // while it ran), the network dropped, or the API answered 5xx. Signing out here
+            // showed students the login page mid-exam with a valid session. Keep the stored
+            // profile; the API still checks every request.
+            try {
+              setUser(JSON.parse(stored));
+            } catch {
+              setUser(null);
+            }
+          }
         }
       }
     } catch {

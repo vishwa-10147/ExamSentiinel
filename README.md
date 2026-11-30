@@ -123,7 +123,7 @@ Screenshots are generated from a running local instance with
 ```mermaid
 flowchart LR
     subgraph Client["Browser"]
-        UI["Next.js 14 app<br/>Monaco · BlazeFace · WebRTC"]
+        UI["Next.js 15 app<br/>Monaco · BlazeFace · WebRTC"]
     end
 
     subgraph Server["Backend"]
@@ -162,7 +162,7 @@ database-backed judging queue, so a restarted process loses no submission.
 
 | Layer | Technologies |
 |---|---|
-| Frontend | Next.js 14 (App Router), React 18, TypeScript, Tailwind CSS, Monaco Editor |
+| Frontend | Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS, Monaco Editor |
 | Backend | Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2 (async), Alembic |
 | Data | PostgreSQL 16 (production), SQLite (local development), Redis 7 |
 | Code execution | Piston — Python 3.12, Node 20, Java 15, GCC 10.2 (C/C++), SQLite 3.36 |

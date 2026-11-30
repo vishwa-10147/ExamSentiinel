@@ -63,6 +63,9 @@ export default function PracticePlaygroundPage() {
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState<ExecResult | null>(null);
   const runRef = useRef<() => void>(() => undefined);
+  // The editor's live text: `code` state lags until React re-renders, so Ctrl+Enter straight
+  // after a keystroke would otherwise run the previous text.
+  const editorRef = useRef<{ getValue: () => string } | null>(null);
 
   useEffect(() => {
     setCode(readDraft("python"));
@@ -89,7 +92,7 @@ export default function PracticePlaygroundPage() {
     if (running) return;
     setRunning(true);
     try {
-      const r = await apiClient.post<ExecResult>("/api/sandbox/execute", { language, code, stdin });
+      const r = await apiClient.post<ExecResult>("/api/sandbox/execute", { language, code: editorRef.current?.getValue() ?? code, stdin });
       setResult(r);
     } catch (e: any) {
       toast.error(e?.message || "Execution failed.");
@@ -144,9 +147,10 @@ export default function PracticePlaygroundPage() {
             theme={resolvedTheme === "dark" ? "vs-dark" : "light"}
             value={code}
             onChange={(v) => setCode(v ?? "")}
-            onMount={(editor: any, monaco: any) =>
-              editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => runRef.current())
-            }
+            onMount={(editor: any, monaco: any) => {
+              editorRef.current = editor;
+              editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => runRef.current());
+            }}
             options={{ fontSize: 14, minimap: { enabled: false }, scrollBeyondLastLine: false, automaticLayout: true, padding: { top: 12 } }}
           />
         </div>

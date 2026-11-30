@@ -190,3 +190,62 @@ async def test_appeals_only_for_your_own_session(async_client: AsyncClient, seed
     own = await async_client.post("/api/compliance/appeals", headers=auth_header(other),
                                   json={"session_id": others_session, "reason": "please review"})
     assert own.status_code == 201
+
+
+async def _other_institution():
+    from app.models.institution import Institution
+    async with test_async_session_maker() as db:
+        inst = Institution(name=f"Other {uuid.uuid4().hex[:6]}", code=f"OTHER_{uuid.uuid4().hex[:6]}", settings={})
+        db.add(inst)
+        await db.commit()
+        await db.refresh(inst)
+        return inst
+
+
+async def test_staff_enrollment_admits_a_candidate_without_an_institution(async_client: AsyncClient, seed_users):
+    # The admin belongs to an institution, so the exam does; this candidate (like every
+    # self-registered one) has none. A staff enrollment is enough to open and take the exam.
+    admin = _user(seed_users, UserRole.ADMIN)
+    unaffiliated = await _second_candidate(None)
+    exam_id, _ = await _exam(async_client, admin, enroll=[unaffiliated])
+
+    assert (await async_client.get(f"/api/exams/{exam_id}", headers=auth_header(unaffiliated))).status_code == 200
+    listed = (await async_client.get("/api/exams", headers=auth_header(unaffiliated))).json()
+    assert exam_id in {e["id"] for e in listed}
+    start = await async_client.post("/api/exam/sessions/start", headers=auth_header(unaffiliated), json={"exam_id": exam_id})
+    assert start.status_code == 200
+
+
+async def test_enrollment_never_crosses_into_another_institution(async_client: AsyncClient, seed_users):
+    admin = _user(seed_users, UserRole.ADMIN)
+    elsewhere = await _second_candidate((await _other_institution()).id)
+    exam_id, _ = await _exam(async_client, admin, enroll=[elsewhere])
+    assert (await async_client.get(f"/api/exams/{exam_id}", headers=auth_header(elsewhere))).status_code == 404
+
+
+async def test_an_open_institution_exam_stays_closed_to_unaffiliated_candidates(async_client: AsyncClient, seed_users):
+    # Without a staff enrollment the institution check still applies, and a self-enrollment
+    # cannot get around it.
+    admin = _user(seed_users, UserRole.ADMIN)
+    unaffiliated = await _second_candidate(None)
+    exam_id, _ = await _exam(async_client, admin)
+    assert (await async_client.get(f"/api/exams/{exam_id}", headers=auth_header(unaffiliated))).status_code == 404
+    assert (await async_client.post(f"/api/exams/{exam_id}/enroll", headers=auth_header(unaffiliated), json={})).status_code == 404
+
+
+async def test_viewing_admin_settings_does_not_assign_an_institution(async_client: AsyncClient, seed_users):
+    async with test_async_session_maker() as db:
+        admin = User(email=f"admin-{uuid.uuid4().hex[:6]}@sentinel.edu", hashed_password=get_password_hash("AdminPass123!"),
+                     full_name="Unaffiliated Admin", role=UserRole.ADMIN, institution_id=None, is_active=True)
+        db.add(admin)
+        await db.commit()
+        await db.refresh(admin)
+
+    assert (await async_client.get("/api/admin/settings", headers=auth_header(admin))).status_code == 200
+    async with test_async_session_maker() as db:
+        assert (await db.get(User, admin.id)).institution_id is None
+    # Saving settings still needs (and assigns) an institution.
+    saved = await async_client.put("/api/admin/settings", headers=auth_header(admin), json={"timezone": "UTC"})
+    assert saved.status_code == 200
+    async with test_async_session_maker() as db:
+        assert (await db.get(User, admin.id)).institution_id is not None

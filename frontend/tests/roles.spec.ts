@@ -155,7 +155,9 @@ test("candidate is kept out of staff areas", async ({ page }) => {
   await login(page, "candidate@sentinel.edu");
   for (const path of ["/proctor/dashboard", "/admin/users", "/reviewer/dashboard"]) {
     await page.goto(path);
-    await page.waitForURL(/\/candidate\/dashboard|\/dashboard/, { timeout: 15000 });
+    // Only the candidate's own dashboard counts: "/proctor/dashboard" itself contains "/dashboard",
+    // so a looser pattern passed before the redirect happened.
+    await page.waitForURL(/\/candidate\/dashboard$/, { timeout: 15000 });
   }
 });
 

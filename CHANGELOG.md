@@ -5,6 +5,26 @@ release are grouped by date. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [2.0.2] - 2026-11-30
+
+### Security
+- Web app upgraded to Next.js 15.5 and React 19: Next.js 14 is no longer patched and had critical
+  advisories (remote code execution in the image optimiser among them). Production dependencies
+  have no known vulnerabilities.
+
+### Fixed
+- Students saw "Exam not found" for exams they were enrolled in once an admin had opened the
+  Settings page (viewing it assigned the admin to an institution). Viewing settings no longer
+  changes anything, and a staff enrollment admits a student who has no institution.
+- Students could be shown the sign-in page with a valid session when a page was left or
+  reloaded during the session check, or the network or API briefly failed.
+- Run / Ctrl+Enter on practice problems and in the playground could send the code without the
+  last keystroke.
+
+### Added
+- CI runs lint, a dependency audit (pip-audit, npm audit), the real code-engine tests and the
+  browser suite against a production build.
+
 ## [Desktop 2.0.1] - 2026-11-30
 
 ### Fixed

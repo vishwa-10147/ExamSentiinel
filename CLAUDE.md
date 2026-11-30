@@ -4,7 +4,7 @@ Guidance for Claude Code working in this repository.
 
 ## What this is
 
-ExamSentinel: online exam platform with AI proctoring. Next.js 14 frontend (`frontend/`) → FastAPI backend (`backend/app/`) → PostgreSQL + Redis in Docker, or SQLite locally. `ai/` holds standalone YOLO / Whisper / MOSS modules; the backend does not import them (it uses `backend/app/services/*`).
+ExamSentinel: online exam platform with AI proctoring. Next.js 15 frontend (`frontend/`) → FastAPI backend (`backend/app/`) → PostgreSQL + Redis in Docker, or SQLite locally. `ai/` holds standalone YOLO / Whisper / MOSS modules; the backend does not import them (it uses `backend/app/services/*`).
 
 ## Skills
 

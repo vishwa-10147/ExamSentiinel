@@ -31,9 +31,110 @@ jobs:
       - name: Every light colour class has a dark-mode variant
         run: python3 frontend/scripts/add-dark-variants.py --check
       - working-directory: frontend
+        run: npm run lint
+      - working-directory: frontend
         run: npm run build
         env:
           NEXT_PUBLIC_API_URL: https://api.example.invalid  # production builds require it
+
+  # Known vulnerabilities in what ships: the backend image's packages and the web app's
+  # runtime dependencies (build-only tooling such as eslint is left out).
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install pip-audit
+      - name: Backend dependencies (pip-audit)
+        run: pip-audit -r backend/requirements.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Frontend runtime dependencies (npm audit)
+        working-directory: frontend
+        run: npm audit --omit=dev --audit-level=high
+
+  # The real code engine and the browser suite. Piston runs exactly as in
+  # docker-compose.piston.yml; the API runs on SQLite in development mode; the web app is a
+  # production build. Every Playwright spec skips itself when the API is unreachable, so the
+  # health check below must fail the job rather than let the suite pass empty.
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      DATABASE_URL: sqlite+aiosqlite:///./ci_integration.db
+      PISTON_URL: http://127.0.0.1:2000/api/v2/execute
+      NEXT_PUBLIC_API_URL: http://localhost:8000
+      NEXT_PUBLIC_SITE_URL: http://localhost:3000
+      PLAYWRIGHT_BASE_URL: http://localhost:3000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Start the code engine (Piston)
+        run: docker compose -f docker-compose.piston.yml up -d --build
+      - run: python -m pip install -r backend/requirements-dev.txt
+      - name: Install language runtimes into Piston
+        run: |
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:2000/api/v2/runtimes >/dev/null && break; sleep 2; done
+          python scripts/install_piston_runtimes.py --url http://127.0.0.1:2000
+
+      - name: Real-engine tests (isolation, limits, every bank reference)
+        working-directory: backend
+        run: |
+          set -o pipefail
+          python -m pytest -q -p no:cacheprovider -rs tests/test_sandbox_engine.py tests/test_practice.py -k "sandbox_engine or real_engine" | tee ../engine-tests.log
+          # Those tests skip without an engine; a skip here means the engine was not reachable.
+          if grep -q "SKIPPED" ../engine-tests.log; then echo "::error::Real-engine tests were skipped"; exit 1; fi
+
+      - name: Start the API and seed demo users and the problem bank
+        working-directory: backend
+        run: |
+          # The API creates the SQLite schema at start-up, so start it before seeding.
+          nohup python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 > ../api.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://localhost:8000/api/health/live >/dev/null && break; sleep 2; done
+          curl -sf http://localhost:8000/api/health/live >/dev/null || { echo "::error::API did not become healthy"; cat ../api.log; exit 1; }
+          python seed_admin.py
+          python seed_practice.py
+
+      - working-directory: frontend
+        run: npm ci
+      - name: Build and start the web app
+        working-directory: frontend
+        run: |
+          npm run build
+          nohup npm start > ../web.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://localhost:3000/auth/login >/dev/null && exit 0; sleep 2; done
+          echo "::error::Web app did not start"; cat ../web.log; exit 1
+
+      - working-directory: frontend
+        run: npx playwright install --with-deps chromium
+      - name: Browser suite (Playwright)
+        working-directory: frontend
+        run: npx playwright test --workers=1
+
+      - name: Logs
+        if: failure()
+        run: |
+          echo "--- api.log";  tail -n 200 api.log  || true
+          echo "--- web.log";  tail -n 100 web.log  || true
+          docker logs examsentinel-piston --tail 100 || true
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-results
+          path: frontend/test-results
+          retention-days: 7
+
   # Production schemas come only from migrations: they must apply cleanly to an empty
   # PostgreSQL database and produce exactly the schema the models describe.
   migrations:
