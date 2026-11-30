@@ -176,29 +176,26 @@ The desktop app only *displays* ExamSentinel; the server itself is still deploye
 
 ## Publishing a new version (maintainers)
 
-1. Change `"version"` in `desktop/package.json` (for example `1.0.1`) and commit.
-2. Tag and push:
+1. Set `"version"` in `desktop/package.json` to the new number, higher than the last one
+   (`cd desktop && npm version 2.0.2 --no-git-tag-version`).
+2. Commit and push to `main`.
 
-   ```bash
-   git tag desktop-v1.0.1
-   git push origin desktop-v1.0.1
-   ```
-
-3. The **Desktop app release** workflow (`.github/workflows/desktop-release.yml`) checks the
-   app, creates a draft release `desktop-v1.0.1`, builds the Windows, macOS and Linux
-   installers into it, checks the update files (`latest.yml`, `latest-mac.yml`,
-   `latest-linux.yml`) are there, then publishes it as **Latest**. Installed apps pick it up
-   within 4 hours, or at once with **Help → Check for updates…**.
+That's all. The **Desktop app release** workflow (`.github/workflows/desktop-release.yml`) sees
+a version without a published release, creates the draft `desktop-v2.0.2`, builds the Windows,
+macOS and Linux installers into it, checks the update files (`latest.yml`, `latest-mac.yml`,
+`latest-linux.yml`) are attached, then publishes it as **Latest** and creates the tag. Installed
+apps pick it up within 4 hours, or at once with **Help → Check for updates…**. Pushing a tag
+`desktop-v2.0.2` by hand does the same.
 
 Rules:
 
-- The tag must match the version in `package.json` (`desktop-v` + version), or the workflow stops.
-- Versions only go up (1.0.0 → 1.0.1 → 1.1.0); the app never installs an older version.
+- Pushing desktop changes to `main` without changing the version only builds (no release).
+- Versions only go up (2.0.1 → 2.0.2 → 2.1.0); the app never installs an older version.
 - **Only desktop versions are published as GitHub Releases in this repository.** The apps
   update from the release marked *Latest*; a release for the website would hide the desktop
   update. Mark website versions with a plain tag (`git tag v1.1.0`), not a Release.
-- If a build fails, the draft stays unpublished and no app updates. Fix it, delete the draft
-  release on GitHub and the tag (`git push --delete origin desktop-v1.0.1`), then tag again.
+- If a build fails, the release stays an unpublished draft and no app updates. Fix the problem
+  and push again: the next run uploads to the same draft and publishes it.
 
 Optional code signing removes the SmartScreen / Gatekeeper warnings and is required for macOS
 auto-update. Add repository secrets `CSC_LINK` (the .p12/.pfx certificate, base64-encoded) and

@@ -3,9 +3,10 @@ name: Desktop app release
 # Builds the desktop app for Windows, macOS and Linux and publishes the installers as one
 # GitHub release. Installed apps read the repository's latest release and update themselves.
 #
-# Release a new version (see docs/DESKTOP_APP.md, "Publishing a new version"):
-#   1. set "version" in desktop/package.json (e.g. 1.0.1) and commit
-#   2. git tag desktop-v1.0.1 && git push origin desktop-v1.0.1
+# Release a new version (see docs/DESKTOP_APP.md, "Publishing a new version"): set "version"
+# in desktop/package.json (e.g. 2.0.2), commit and push to main. When that version has no
+# published release yet, this workflow builds it and publishes release desktop-v2.0.2.
+# (Pushing a tag desktop-v2.0.2 by hand also works.)
 # Optional repository variable EXAMSENTINEL_SERVER_URL pre-fills the server address.
 #
 # Only desktop releases may be published as GitHub *Releases* in this repository: the apps
@@ -13,7 +14,9 @@ name: Desktop app release
 
 on:
   push:
+    branches: [main]
     tags: ["desktop-v*"]
+    paths: ["desktop/**", ".github/workflows/desktop-release.yml"]
   pull_request:
     paths: ["desktop/**", ".github/workflows/desktop-release.yml"]
   workflow_dispatch:
@@ -22,12 +25,15 @@ permissions:
   contents: write
 
 concurrency:
-  group: desktop-release-${{ github.ref }}
+  group: desktop-release
   cancel-in-progress: false
 
 jobs:
   check:
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.plan.outputs.tag }}
+      release: ${{ steps.plan.outputs.release }}
     defaults:
       run:
         working-directory: desktop
@@ -48,10 +54,30 @@ jobs:
             echo "::error::Tag $GITHUB_REF_NAME does not match desktop/package.json (expected $expected)"
             exit 1
           fi
+      - name: Release this version?
+        id: plan
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tag="desktop-v$(node -p "require('./package.json').version")"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          release=false
+          if [ "$GITHUB_REF" = "refs/tags/$tag" ]; then
+            release=true
+          elif [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF" = "refs/heads/main" ]; then
+            draft=$(gh release view "$tag" -R "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null || echo none)
+            if [ "$draft" = "false" ]; then
+              echo "$tag is already released - bump the version in desktop/package.json to publish a new one"
+            else
+              release=true
+            fi
+          fi
+          echo "release=$release" >> "$GITHUB_OUTPUT"
+          echo "Version $tag, release: $release"
 
   # One draft release first, so the three build jobs upload to the same release.
   draft:
-    if: startsWith(github.ref, 'refs/tags/desktop-v')
+    if: needs.check.outputs.release == 'true'
     needs: check
     runs-on: ubuntu-latest
     steps:
@@ -59,12 +85,14 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "Release $GITHUB_REF_NAME already exists"
+          tag="${{ needs.check.outputs.tag }}"
+          if gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Draft $tag already exists - uploading to it"
           else
-            gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --draft --verify-tag \
-              --title "ExamSentinel desktop ${GITHUB_REF_NAME#desktop-v}" \
-              --notes "Desktop app ${GITHUB_REF_NAME#desktop-v}. Installed apps update automatically. Install guide: docs/DESKTOP_APP.md"
+            # The tag is created at this commit when the release is published.
+            gh release create "$tag" -R "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" \
+              --title "ExamSentinel desktop ${tag#desktop-v}" \
+              --notes "Desktop app ${tag#desktop-v}. Installed apps update automatically. Install guide: docs/DESKTOP_APP.md"
           fi
 
   build:
@@ -96,14 +124,14 @@ jobs:
           node -e 'require("fs").writeFileSync("src/defaults.json", JSON.stringify({ serverOrigin: process.env.SERVER_URL }))'
           cat src/defaults.json
       - name: Build (no release)
-        if: ${{ !startsWith(github.ref, 'refs/tags/desktop-v') }}
+        if: needs.check.outputs.release != 'true'
         run: npx electron-builder --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
       # Signing secrets are passed only when they are set: electron-builder treats an empty
       # CSC_LINK as a (missing) certificate file and fails.
       - name: Code signing (only when the secrets are configured)
-        if: startsWith(github.ref, 'refs/tags/desktop-v')
+        if: needs.check.outputs.release == 'true'
         shell: bash
         env:
           CSC_LINK: ${{ secrets.CSC_LINK }}
@@ -122,12 +150,12 @@ jobs:
             echo "No signing secrets: building unsigned installers"
           fi
       - name: Build and upload to the draft release
-        if: startsWith(github.ref, 'refs/tags/desktop-v')
+        if: needs.check.outputs.release == 'true'
         run: npx electron-builder --publish always
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - uses: actions/upload-artifact@v4
-        if: ${{ !startsWith(github.ref, 'refs/tags/desktop-v') }}
+        if: needs.check.outputs.release != 'true'
         with:
           name: ExamSentinel-${{ runner.os }}
           path: |
@@ -140,15 +168,15 @@ jobs:
 
   # Publish only when every platform uploaded: apps then see a complete release.
   publish:
-    if: startsWith(github.ref, 'refs/tags/desktop-v')
-    needs: build
+    if: needs.check.outputs.release == 'true'
+    needs: [check, build]
     runs-on: ubuntu-latest
     steps:
       - name: Check the update files are attached
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          assets=$(gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
+          assets=$(gh release view "${{ needs.check.outputs.tag }}" -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
           echo "$assets"
           for f in latest.yml latest-mac.yml latest-linux.yml; do
             echo "$assets" | grep -qx "$f" || { echo "::error::$f is missing from the release"; exit 1; }
@@ -156,4 +184,4 @@ jobs:
       - name: Publish the release and mark it Latest
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release edit "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --draft=false --latest
+        run: gh release edit "${{ needs.check.outputs.tag }}" -R "$GITHUB_REPOSITORY" --draft=false --latest
