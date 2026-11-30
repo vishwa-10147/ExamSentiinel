@@ -1,7 +1,7 @@
 {
   "name": "examsentinel-desktop",
   "productName": "ExamSentinel",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "ExamSentinel desktop app: the same exams, practice and accounts as the website, in its own window.",
   "author": "vishwa-10147",
   "license": "MIT",
@@ -62,8 +62,20 @@
     },
     "mac": {
       "target": [
-        "dmg",
-        "zip"
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
       ],
       "category": "public.app-category.education",
       "icon": "build/icon.png",

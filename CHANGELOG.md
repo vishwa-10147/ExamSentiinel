@@ -5,6 +5,12 @@ release are grouped by date. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Desktop 2.0.1] - 2026-11-30
+
+### Fixed
+- The release workflow passes code-signing secrets only when they are set: the macOS build of
+  2.0.0 failed on the empty value. macOS installers are now built for Apple silicon and Intel.
+
 ## [Desktop 2.0.0] - 2026-11-30
 
 ### Added
