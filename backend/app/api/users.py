@@ -276,12 +276,53 @@ async def list_audit_logs(
         for log in logs
     ]
 
+def _differs(new, old, ignore_case: bool = False) -> bool:
+    """Whether a submitted profile value changes the stored one (None = not submitted)."""
+    if new is None:
+        return False
+    new_s, old_s = str(new).strip(), ("" if old is None else str(old)).strip()
+    return (new_s.lower() != old_s.lower()) if ignore_case else new_s != old_s
+
+
 @router.put("/me", response_model=UserResponse)
 async def update_user_me(
     user_in: UserUpdate,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    # The sign-in email and the cohort fields (roll number, department, section, batch) are
+    # managed by administrators: cohort enrollment and reports rely on them, and SSO matches
+    # accounts by email. Candidates may resend their current values (the profile form does).
+    if current_user.role == UserRole.CANDIDATE:
+        locked = {
+            "email": (user_in.email, current_user.email),
+            "roll_no": (user_in.roll_no, current_user.roll_no),
+            "department": (user_in.department, current_user.department),
+            "section": (user_in.section, current_user.section),
+            "batch_year": (user_in.batch_year, current_user.batch_year),
+        }
+        # A cohort field may be filled in once (first sign-in); after that only staff change it.
+        changed = [
+            name for name, (new, old) in locked.items()
+            if _differs(new, old, ignore_case=name == "email") and (name == "email" or old not in (None, ""))
+        ]
+        if changed:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Ask an administrator to change: {', '.join(changed)}",
+            )
+        user_in = UserUpdate(
+            full_name=user_in.full_name,
+            phone=user_in.phone,
+            **{name: new for name, (new, old) in locked.items() if name != "email" and old in (None, "") and new not in (None, "")},
+        )
+    if user_in.email is not None:
+        new_email = str(user_in.email).strip().lower()
+        if new_email != (current_user.email or "").lower():
+            taken = (await db.execute(select(User.id).where(func.lower(User.email) == new_email, User.id != current_user.id))).first()
+            if taken:
+                raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="That email is already in use")
+        user_in.email = new_email
     if user_in.full_name is not None:
         current_user.full_name = user_in.full_name
     if user_in.phone is not None:

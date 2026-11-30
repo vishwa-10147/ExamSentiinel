@@ -1,0 +1,89 @@
+{
+  "name": "examsentinel-desktop",
+  "productName": "ExamSentinel",
+  "version": "2.0.0",
+  "description": "ExamSentinel desktop app: the same exams, practice and accounts as the website, in its own window.",
+  "author": "vishwa-10147",
+  "license": "MIT",
+  "homepage": "https://github.com/vishwa-10147/ExamSentiinel",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "check": "node --check src/main.js && node --check src/preload.js && node --check src/config.js && node --test test/config.test.js",
+    "dist": "electron-builder --publish never",
+    "dist:win": "electron-builder --win --publish never",
+    "dist:mac": "electron-builder --mac --publish never",
+    "dist:linux": "electron-builder --linux --publish never"
+  },
+  "dependencies": {
+    "electron-log": "^5.4.4",
+    "electron-updater": "^6.8.11"
+  },
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.vishwa10147.examsentinel",
+    "productName": "ExamSentinel",
+    "copyright": "Copyright (c) vishwa-10147",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "extraMetadata": {
+      "main": "src/main.js"
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "vishwa-10147",
+      "repo": "ExamSentiinel",
+      "tagNamePrefix": "desktop-v",
+      "releaseType": "draft"
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "build/icon.png",
+      "artifactName": "ExamSentinel-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": true,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "ExamSentinel"
+    },
+    "mac": {
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "category": "public.app-category.education",
+      "icon": "build/icon.png",
+      "artifactName": "ExamSentinel-${version}-${arch}.${ext}",
+      "extendInfo": {
+        "NSCameraUsageDescription": "ExamSentinel uses the camera for exam proctoring and live interviews.",
+        "NSMicrophoneUsageDescription": "ExamSentinel uses the microphone for live interviews."
+      }
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Education",
+      "icon": "build/icon.png",
+      "maintainer": "vishwa-10147",
+      "artifactName": "ExamSentinel-${version}-${arch}.${ext}",
+      "syncDesktopName": true
+    }
+  },
+  "desktopName": "examsentinel.desktop"
+}

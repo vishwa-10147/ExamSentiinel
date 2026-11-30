@@ -1,0 +1,146 @@
+name: Desktop app release
+
+# Builds the desktop app for Windows, macOS and Linux and publishes the installers as one
+# GitHub release. Installed apps read the repository's latest release and update themselves.
+#
+# Release a new version (see docs/DESKTOP_APP.md, "Publishing a new version"):
+#   1. set "version" in desktop/package.json (e.g. 1.0.1) and commit
+#   2. git tag desktop-v1.0.1 && git push origin desktop-v1.0.1
+# Optional repository variable EXAMSENTINEL_SERVER_URL pre-fills the server address.
+#
+# Only desktop releases may be published as GitHub *Releases* in this repository: the apps
+# update from whichever release is marked "Latest". Tag website versions without a release.
+
+on:
+  push:
+    tags: ["desktop-v*"]
+  pull_request:
+    paths: ["desktop/**", ".github/workflows/desktop-release.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: desktop-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - run: npm ci
+      - run: npm run check
+      - name: Tag matches desktop/package.json
+        if: startsWith(github.ref, 'refs/tags/desktop-v')
+        run: |
+          expected="desktop-v$(node -p "require('./package.json').version")"
+          if [ "$expected" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match desktop/package.json (expected $expected)"
+            exit 1
+          fi
+
+  # One draft release first, so the three build jobs upload to the same release.
+  draft:
+    if: startsWith(github.ref, 'refs/tags/desktop-v')
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $GITHUB_REF_NAME already exists"
+          else
+            gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --draft --verify-tag \
+              --title "ExamSentinel desktop ${GITHUB_REF_NAME#desktop-v}" \
+              --notes "Desktop app ${GITHUB_REF_NAME#desktop-v}. Installed apps update automatically. Install guide: docs/DESKTOP_APP.md"
+          fi
+
+  build:
+    needs: [check, draft]
+    # Pull requests and manual runs build without the draft job (it is skipped there).
+    if: always() && needs.check.result == 'success' && (needs.draft.result == 'success' || needs.draft.result == 'skipped')
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - run: npm ci
+      - name: Default server address
+        if: vars.EXAMSENTINEL_SERVER_URL != ''
+        shell: bash
+        env:
+          SERVER_URL: ${{ vars.EXAMSENTINEL_SERVER_URL }}
+        run: |
+          node -e 'require("fs").writeFileSync("src/defaults.json", JSON.stringify({ serverOrigin: process.env.SERVER_URL }))'
+          cat src/defaults.json
+      - name: Build (no release)
+        if: ${{ !startsWith(github.ref, 'refs/tags/desktop-v') }}
+        run: npx electron-builder --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - name: Build and upload to the draft release
+        if: startsWith(github.ref, 'refs/tags/desktop-v')
+        run: npx electron-builder --publish always
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Optional code signing (see docs/DESKTOP_APP.md). Without these secrets the
+          # installers are unsigned.
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          CSC_IDENTITY_AUTO_DISCOVERY: ${{ secrets.CSC_LINK != '' }}
+      - uses: actions/upload-artifact@v4
+        if: ${{ !startsWith(github.ref, 'refs/tags/desktop-v') }}
+        with:
+          name: ExamSentinel-${{ runner.os }}
+          path: |
+            desktop/dist/*.exe
+            desktop/dist/*.dmg
+            desktop/dist/*.AppImage
+            desktop/dist/*.deb
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # Publish only when every platform uploaded: apps then see a complete release.
+  publish:
+    if: startsWith(github.ref, 'refs/tags/desktop-v')
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the update files are attached
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          assets=$(gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
+          echo "$assets"
+          for f in latest.yml latest-mac.yml latest-linux.yml; do
+            echo "$assets" | grep -qx "$f" || { echo "::error::$f is missing from the release"; exit 1; }
+          done
+      - name: Publish the release and mark it Latest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release edit "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --draft=false --latest

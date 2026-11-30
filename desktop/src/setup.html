@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'" />
+  <title>Connect to ExamSentinel</title>
+  <link rel="stylesheet" href="setup.css" />
+</head>
+<body>
+  <main class="card">
+    <img class="logo" src="assets/icon.png" alt="" />
+    <h1>Connect to ExamSentinel</h1>
+    <p class="lead">Enter the address your college uses for ExamSentinel. You will sign in with the same account as on the website.</p>
+    <p id="message" class="message" role="alert" hidden></p>
+    <form id="form">
+      <label for="address">Server address</label>
+      <input id="address" name="address" type="text" inputmode="url" autocomplete="url" spellcheck="false"
+             placeholder="exams.yourcollege.edu or http://192.168.1.20:3000" />
+      <button id="connect" type="submit">Connect</button>
+    </form>
+    <div class="quick">
+      <span>Running ExamSentinel on this computer?</span>
+      <button id="local" type="button" class="secondary">This computer</button>
+    </div>
+    <p class="hint">Another computer on your network: use its address, e.g. <b>http://192.168.1.20:3000</b>. Ask your administrator if you don't know the address. Internet servers need <b>https://</b>; plain <b>http://</b> works only for a campus server on your local network.</p>
+    <footer>
+      <span id="version">ExamSentinel</span>
+      <button id="updates" type="button" class="link">Check for updates</button>
+    </footer>
+  </main>
+  <script src="setup.js"></script>
+</body>
+</html>

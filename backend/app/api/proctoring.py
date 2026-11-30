@@ -4,7 +4,7 @@ import asyncio
 import base64
 from datetime import datetime, timedelta, timezone
 from typing import Optional
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 import uuid
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
@@ -12,7 +12,7 @@ from sqlalchemy import select, func, or_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.api.deps import get_current_user, log_audit_event, require_roles
+from app.api.deps import RateLimiter, get_current_user, log_audit_event, require_roles
 from app.core.database import get_db
 from app.models.proctoring_event import EventCategory, EventSeverity, ProctoringEvent
 from app.models.review_case import ReviewAction, ReviewCase, ReviewStatus
@@ -254,7 +254,11 @@ async def _load_session_for(db: AsyncSession, session_id: uuid.UUID, user: User)
 MAX_FRAME_BYTES = 2 * 1024 * 1024
 
 
-@router.post("/sessions/{session_id}/webcam/analyze")
+@router.post(
+    "/sessions/{session_id}/webcam/analyze",
+    # The exam page sends one frame every 10 s; YOLO costs real CPU, so cap a looping client.
+    dependencies=[Depends(RateLimiter(20, 60, local_fallback=True, per_user=True))],
+)
 async def analyze_webcam_frame(
     session_id: uuid.UUID,
     frame: UploadFile = File(...),
@@ -566,12 +570,20 @@ async def dev_analyze_webcam_frame(
     return {"success": True, "detections": detections, "capabilities": computer_vision_service.capabilities}
 
 
+# 2 MB of JPEG is about 2.8 MB of base64 (plus a data-URL prefix).
+MAX_EVIDENCE_BASE64_CHARS = 2_900_000
+
+
 class EvidenceRequest(BaseModel):
-    image_base64: str
-    event_type: str
+    image_base64: str = Field(..., max_length=MAX_EVIDENCE_BASE64_CHARS)
+    event_type: str = Field(..., max_length=64, pattern=r"^[A-Z][A-Z0-9_]*$")
     metadata: Optional[dict] = None
 
-@router.post("/evidence/{session_id}")
+@router.post(
+    "/evidence/{session_id}",
+    # The exam page uploads one snapshot every 30 s.
+    dependencies=[Depends(RateLimiter(10, 60, local_fallback=True, per_user=True))],
+)
 async def upload_evidence(
     session_id: uuid.UUID,
     payload: EvidenceRequest,
@@ -583,8 +595,19 @@ async def upload_evidence(
     session = result.scalars().first()
     if not session:
         raise HTTPException(status_code=404, detail="Session not found")
-        
-    import asyncio
+    if session.status != SessionStatus.IN_PROGRESS:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="The exam session is not in progress")
+    raw = payload.image_base64.split(",", 1)[1] if "," in payload.image_base64 else payload.image_base64
+    try:
+        head = base64.b64decode(raw[:16] + "=" * (-len(raw[:16]) % 4))
+    except (ValueError, TypeError):
+        head = b""
+    if not head.startswith(b"\xff\xd8\xff"):
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Evidence must be a JPEG image")
+    metadata = payload.metadata or {}
+    if len(str(metadata)) > 2_000:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Metadata is too large")
+
     # Upload to S3 in background thread
     image_url = await asyncio.to_thread(storage_service.upload_base64_image, payload.image_base64, f"evidence/{session_id}")
     
@@ -597,7 +620,7 @@ async def upload_evidence(
         event_type=payload.event_type,
         category=EventCategory.WEBCAM,
         severity=EventSeverity.INFO,
-        details={"image_url": image_url, **(payload.metadata or {})},
+        details={**metadata, "image_url": image_url},
         snapshot_url=image_url or None,
         client_timestamp=datetime.now(timezone.utc),
     )

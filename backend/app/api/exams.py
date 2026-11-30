@@ -114,6 +114,24 @@ async def create_exam(
     )
 
 
+async def candidate_may_access_exam(db: AsyncSession, exam: Exam, user: User) -> bool:
+    """The rule list_exams applies to candidates: a published exam of their institution (or a
+    global one) that is either open (no staff-made enrollments) or that they are enrolled in."""
+    if exam.status != ExamStatus.PUBLISHED:
+        return False
+    if exam.institution_id is not None and exam.institution_id != user.institution_id:
+        return False
+    enrolled = (await db.execute(select(ExamEnrollment.id).where(
+        ExamEnrollment.exam_id == exam.id, ExamEnrollment.candidate_id == user.id,
+    ))).first()
+    if enrolled:
+        return True
+    restricted = (await db.execute(select(ExamEnrollment.id).where(
+        ExamEnrollment.exam_id == exam.id, ExamEnrollment.self_enrolled.is_(False),
+    ).limit(1))).first()
+    return restricted is None
+
+
 @router.get("", response_model=List[ExamResponse])
 async def list_exams(
     status_filter: Optional[ExamStatus] = Query(None, alias="status"),
@@ -134,7 +152,9 @@ async def list_exams(
         enrolled_res = await db.execute(enrollment_query)
         enrolled_exam_ids = [row[0] for row in enrolled_res.all()]
 
-        any_enrollment_subquery = select(ExamEnrollment.exam_id)
+        # An exam is restricted once staff enroll candidates in it; self-enrollments in an
+        # open exam must not hide it from everyone else.
+        any_enrollment_subquery = select(ExamEnrollment.exam_id).where(ExamEnrollment.self_enrolled.is_(False))
 
         if enrolled_exam_ids:
             query = query.where(
@@ -205,11 +225,14 @@ async def get_exam(
         )
 
     # Candidate check - strictly require PUBLISHED status
-    if current_user.role == UserRole.CANDIDATE and exam.status != ExamStatus.PUBLISHED:
+    is_candidate = current_user.role == UserRole.CANDIDATE
+    if is_candidate and exam.status != ExamStatus.PUBLISHED:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Exam is currently unpublished or in draft mode and not accessible to candidates",
         )
+    if is_candidate and not await candidate_may_access_exam(db, exam, current_user):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Exam not found")
 
     assigned = []
     tot_pts = 0.0
@@ -217,7 +240,9 @@ async def get_exam(
         q = eq.question
         pts = eq.points_override if eq.points_override is not None else (q.points if q else 0.0)
         tot_pts += pts
-        if q:
+        if q and not is_candidate:
+            # Candidates get question content only through their exam session, once the exam
+            # has started; the details page shows counts and points only.
             assigned.append(
                 ExamQuestionDetail(
                     question_id=q.id,
@@ -244,7 +269,7 @@ async def get_exam(
         created_by=exam.created_by,
         created_at=exam.created_at,
         updated_at=exam.updated_at,
-        total_questions=len(assigned),
+        total_questions=len(exam.exam_questions),
         total_points=float(tot_pts),
         assigned_questions=assigned,
     )
@@ -499,7 +524,8 @@ async def enroll_candidates(
 
     # If candidate, can only enroll self
     target_ids = enroll_in.candidate_ids if (enroll_in and enroll_in.candidate_ids) else []
-    if current_user.role == UserRole.CANDIDATE:
+    self_enrolling = current_user.role == UserRole.CANDIDATE
+    if self_enrolling:
         if not target_ids or target_ids == [current_user.id]:
             target_ids = [current_user.id]
         else:
@@ -507,6 +533,10 @@ async def enroll_candidates(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Candidates may only enroll themselves",
             )
+        # Self-enrollment is only for exams the candidate can already see: never a draft, an
+        # exam of another institution, or one restricted to a staff-chosen list of candidates.
+        if not await candidate_may_access_exam(db, exam, current_user):
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Exam not found")
     elif not target_ids:
         target_ids = [current_user.id]
 
@@ -534,6 +564,7 @@ async def enroll_candidates(
             exam_id=exam_id,
             candidate_id=cand_id,
             status=ExamEnrollmentStatus.ENROLLED,
+            self_enrolled=self_enrolling,
         )
         db.add(enrollment)
         created_enrollments.append(enrollment)
