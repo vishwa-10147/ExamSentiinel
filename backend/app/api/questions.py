@@ -22,12 +22,12 @@ from app.schemas.question import (
 
 import json
 import redis.asyncio as redis
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from app.core.config import settings
 
 class CodeSubmitRequest(BaseModel):
-    code: str
-    language: str
+    code: str = Field(..., max_length=50_000)
+    language: str = Field(..., max_length=32)
 
 class TestResult(BaseModel):
     input: str
@@ -42,6 +42,10 @@ class CodeSubmitResponse(BaseModel):
     status: str
     overall_passed: bool
     test_results: List[TestResult]
+
+# The question bank (including future exams' questions) is staff-only: candidates receive
+# question content only through their own exam session (app/api/sessions.py).
+_BANK_READERS = [UserRole.ADMIN, UserRole.PROCTOR, UserRole.REVIEWER]
 
 router = APIRouter(prefix="/questions", tags=["Questions"])
 
@@ -89,7 +93,7 @@ async def list_questions(
     difficulty: Optional[str] = Query(None),
     search: Optional[str] = Query(None),
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_roles(_BANK_READERS)),
 ):
     query = select(Question)
 
@@ -124,7 +128,7 @@ async def list_questions(
 async def get_question(
     question_id: uuid.UUID,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_roles(_BANK_READERS)),
 ):
     query = select(Question).where(Question.id == question_id)
     result = await db.execute(query)
@@ -214,7 +218,7 @@ async def submit_question_code(
     question_id: uuid.UUID,
     req: CodeSubmitRequest,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_roles([UserRole.ADMIN, UserRole.PROCTOR])),
 ):
     from app.services.sandbox_service import sandbox_service
     
@@ -277,7 +281,7 @@ async def submit_question_code(
                 passed=False,
                 status="error",
                 wall_time_ms=0.0,
-                error=str(e)
+                error="The code runner is unavailable"
             ))
 
     return CodeSubmitResponse(

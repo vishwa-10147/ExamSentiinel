@@ -1,0 +1,48 @@
+:root {
+  color-scheme: light dark;
+  --bg: #0f172a;
+  --card: #111c33;
+  --text: #e2e8f0;
+  --muted: #94a3b8;
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --error-bg: #3b1d24;
+  --error-text: #fecaca;
+  --border: #22314f;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  display: flex; align-items: center; justify-content: center;
+  background: var(--bg); color: var(--text);
+  font: 15px/1.5 "Segoe UI", system-ui, -apple-system, Ubuntu, sans-serif;
+}
+.card {
+  width: min(460px, calc(100% - 32px));
+  background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+  padding: 32px 32px 24px;
+}
+.logo { width: 56px; height: 56px; border-radius: 12px; display: block; margin-bottom: 16px; }
+h1 { font-size: 22px; margin: 0 0 6px; }
+.lead { color: var(--muted); margin: 0 0 20px; }
+label { display: block; font-weight: 600; font-size: 13px; margin-bottom: 6px; }
+input {
+  width: 100%; padding: 10px 12px; font: inherit; color: var(--text);
+  background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+}
+input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+button {
+  margin-top: 14px; width: 100%; padding: 10px 12px; font: inherit; font-weight: 600;
+  color: #fff; background: var(--accent); border: 0; border-radius: 8px; cursor: pointer;
+}
+button:hover { background: var(--accent-hover); }
+button:disabled { opacity: .7; cursor: progress; }
+.message { background: var(--error-bg); color: var(--error-text); padding: 10px 12px; border-radius: 8px; margin: 0 0 16px; }
+.hint { color: var(--muted); font-size: 13px; margin: 18px 0 0; }
+.quick { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; font-size: 13px; color: var(--muted); }
+.quick button { width: auto; margin: 0; }
+button.secondary { background: transparent; border: 1px solid var(--border); color: var(--text); padding: 8px 12px; }
+button.secondary:hover { background: var(--border); }
+footer { display: flex; justify-content: space-between; align-items: center; margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--border); font-size: 12px; color: var(--muted); }
+button.link { width: auto; margin: 0; padding: 0; background: none; color: #93c5fd; font-size: 12px; font-weight: 500; }
+button.link:hover { background: none; text-decoration: underline; }

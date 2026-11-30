@@ -15,6 +15,16 @@ function apiOrigins() {
   }
 }
 
+// Development server reached from other computers (start-local.cmd lan): its hot-reload socket.
+function devSiteSocket() {
+  try {
+    const site = new URL(process.env.NEXT_PUBLIC_SITE_URL || "");
+    return site.hostname === "localhost" ? "" : ` ws://${site.host}`;
+  } catch {
+    return "";
+  }
+}
+
 // Everything the app loads is served by itself (Monaco and the face model included), so the
 // policy only names this origin and the API. 'unsafe-inline' scripts are needed by Next.js'
 // inline bootstrap; 'unsafe-eval' only by the development server's hot reload.
@@ -24,7 +34,7 @@ const csp = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
-  `connect-src 'self' ${apiOrigins().join(" ")}${isProduction ? "" : " ws://localhost:3000"}`,
+  `connect-src 'self' ${apiOrigins().join(" ")}${isProduction ? "" : ` ws://localhost:3000${devSiteSocket()}`}`,
   "media-src 'self' blob:",
   "worker-src 'self' blob:",
   "object-src 'none'",

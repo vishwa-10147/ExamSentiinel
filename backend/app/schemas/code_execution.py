@@ -41,8 +41,8 @@ class CodeGradeRequest(CodeExecutionRequest):
 class CodeIntegrityRequest(BaseModel):
     session_id: uuid.UUID
     question_id: Optional[uuid.UUID] = None
-    previous_code: str = ""
-    current_code: str = ""
+    previous_code: str = Field(default="", max_length=100_000)
+    current_code: str = Field(default="", max_length=100_000)
     keystroke_intervals_ms: list[float] = Field(default_factory=list, max_length=10_000)
 
 

@@ -24,6 +24,8 @@ here, do not assume it exists.
 - [Code execution sandbox](#code-execution-sandbox)
 - [Sessions and authentication](#sessions-and-authentication)
 - [API controls](#api-controls)
+- [Access to exams, questions and sessions](#access-to-exams-questions-and-sessions)
+- [Desktop app](#desktop-app)
 - [Web app](#web-app)
 - [Secrets](#secrets)
 - [Known gaps](#known-gaps)
@@ -126,6 +128,39 @@ DOMPurify for exam HTML, audit logging) are covered by `test_auth.py`, `test_rba
 | The code editor (Monaco) and the face-detection model are served by the app, not CDNs, so exams do not depend on third-party hosts | `components/CodeEditor.tsx`, `scripts/copy-monaco.mjs`, `public/models/blazeface` | `tests/production.spec.ts` (no request leaves the app or API; the exam page loads the model and starts the camera) |
 | `Strict-Transport-Security`, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, a `Permissions-Policy` limiting camera and microphone to the site; no `X-Powered-By` | `frontend/next.config.js` | Checked on the production build |
 
+### Access to exams, questions and sessions
+
+Added after the November 2026 review, which found that some checks covered only part of the
+API. Every row is verified by `backend/tests/test_access_hardening.py`.
+
+| Control | Where | Verified by |
+|---|---|---|
+| The question bank (list, detail, "try code against a question") is staff-only; before, any student could read every question - including future exams' - and `POST /api/questions/{id}/submit` returned the expected output of every test case | `require_roles` in `app/api/questions.py` | `test_candidates_cannot_read_the_question_bank_or_its_answer_key` |
+| Exam details show students counts and points only; question content arrives only through their own started session | `get_exam` in `app/api/exams.py` | `test_exam_details_never_show_questions_to_candidates` |
+| Students may view or self-enroll only in exams they could already see: published, of their institution, and open (no staff-chosen candidate list) or already theirs. Before, self-enrollment opened any exam, including restricted and other institutions' ones | `candidate_may_access_exam` | `test_candidates_cannot_enroll_themselves_in_a_restricted_exam`, `test_candidates_cannot_enroll_in_drafts` |
+| Self-enrollments are marked (`exam_enrollments.self_enrolled`, migration 018) and no longer turn an open exam into a restricted one that vanished for everyone else | `list_exams` | `test_self_enrolling_keeps_an_open_exam_open_for_everyone` |
+| Only the session's own candidate can save answers, submit, or run/grade code in it; staff can view a session but not write to it | `sessions.py`, `_own_running_session` in `code_execution.py` | `test_staff_cannot_answer_or_submit_in_a_candidates_session` |
+| Exam-page code runs (`/api/code/execute`, `/grade`) have the practice runner's limits: 30 runs / 10 gradings a minute per student, one run at a time, in-progress sessions only | `RateLimiter`, `UserSlot("exam")` | `test_exam_code_runs_are_rate_limited` |
+| Evidence uploads: JPEG only, at most 2 MB, an upper-case event name, small metadata that cannot overwrite the stored image reference, only while the session is in progress, 10 a minute per student; webcam analysis 20 frames a minute | `upload_evidence`, `analyze_webcam_frame` | `test_evidence_uploads_are_checked` |
+| Students cannot change their sign-in email (SSO matches accounts by email) or, once set, their roll number, department, section or batch (cohort enrollment uses them); staff email changes must be unique | `update_user_me` | `test_candidates_cannot_change_their_email_or_cohort` |
+| Appeals only for the student's own session or review case | `create_appeal` | `test_appeals_only_for_your_own_session` |
+
+### Desktop app
+
+The desktop app (`desktop/`, [guide](DESKTOP_APP.md)) shows the ExamSentinel website and adds no
+API of its own. Pages run with context isolation, the Chromium sandbox and no Node.js access; the
+preload exposes only the app version. Camera, microphone, fullscreen and notification
+permissions are granted to the configured server origin only. Server addresses must be https,
+except on loopback and private-network addresses; invalid TLS certificates are refused.
+Links to other sites open in the system browser. Two deliberate relaxations, limited to the
+configured server: a plain-http address on loopback or a private network is treated as a secure
+origin so the camera works there; and a certificate the computer does not trust can be trusted
+by the user for that server only, after seeing its SHA-256 fingerprint (pinned: a different
+certificate is asked about again; *File → Forget trusted certificates* removes it). Updates are downloaded from this repository's
+GitHub releases over https; electron-updater checks each download against the SHA-512 in the release metadata, and the update is installed when the app quits.
+Verified by `desktop/test/config.test.js` and a headless launch check (the page has no
+`require` or `process`).
+
 ### Known gaps
 
 - In-process rate-limit windows and one-run-per-student slots are per worker process: with N
@@ -135,6 +170,10 @@ DOMPurify for exam HTML, audit logging) are covered by `test_auth.py`, `test_rba
 - An XSS bug could still act *as* the signed-in user while the page is open (it cannot steal
   the tokens); exam HTML is sanitised with DOMPurify to reduce that risk.
 - AI proctoring signals are advisory only; they never penalise a candidate automatically.
+- Staff roles (proctor, reviewer) can view sessions and reports of every institution on the
+  server; per-institution separation for staff is not enforced. Fine for one college per server.
+- Windows and macOS desktop installers are not code-signed unless signing secrets are configured
+  (SmartScreen / Gatekeeper warnings; macOS auto-update needs signing).
 
 ---
 

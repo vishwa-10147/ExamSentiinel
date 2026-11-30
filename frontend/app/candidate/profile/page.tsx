@@ -40,6 +40,13 @@ export default function CandidateProfilePage() {
     average_score_percentage: 0,
   });
   const [statsLoading, setStatsLoading] = useState(true);
+  // Cohort fields can be filled in once; after that only an administrator changes them.
+  const lockedFields = {
+    roll_no: Boolean(user?.roll_no),
+    department: Boolean(user?.department),
+    section: Boolean(user?.section),
+    batch_year: Boolean(user?.batch_year),
+  };
 
   useEffect(() => {
     if (!isLoading && !isAuthenticated) {
@@ -210,8 +217,10 @@ export default function CandidateProfilePage() {
                         type="text" 
                         placeholder="e.g. 21CS001, 2024-CSE-045"
                         value={profileData.roll_no}
+                        disabled={Boolean(lockedFields.roll_no)}
+                        title={lockedFields.roll_no ? "Ask an administrator to change this" : undefined}
                         onChange={(e) => setProfileData({...profileData, roll_no: e.target.value})}
-                        className="w-full pl-10 pr-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 font-mono" 
+                        className="w-full pl-10 pr-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 font-mono disabled:cursor-not-allowed disabled:bg-slate-50 dark:disabled:bg-slate-900 disabled:text-slate-500" 
                       />
                     </div>
                   </div>
@@ -230,21 +239,21 @@ export default function CandidateProfilePage() {
                   <div className="grid gap-4 sm:grid-cols-3">
                     <div>
                       <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Branch / Department</label>
-                      <select value={profileData.department} onChange={(e) => setProfileData({...profileData, department: e.target.value})} className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 text-sm">
+                      <select value={profileData.department} disabled={Boolean(lockedFields.department)} title={lockedFields.department ? "Ask an administrator to change this" : undefined} onChange={(e) => setProfileData({...profileData, department: e.target.value})} className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 text-sm disabled:cursor-not-allowed disabled:bg-slate-50 dark:disabled:bg-slate-900 disabled:text-slate-500">
                         <option value="">Select branch</option>
                         {DEPARTMENT_OPTIONS.map((department) => <option key={department} value={department}>{department}</option>)}
                       </select>
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Section</label>
-                      <select value={profileData.section} onChange={(e) => setProfileData({...profileData, section: e.target.value})} className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 text-sm">
+                      <select value={profileData.section} disabled={Boolean(lockedFields.section)} title={lockedFields.section ? "Ask an administrator to change this" : undefined} onChange={(e) => setProfileData({...profileData, section: e.target.value})} className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 text-sm disabled:cursor-not-allowed disabled:bg-slate-50 dark:disabled:bg-slate-900 disabled:text-slate-500">
                         <option value="">Select section</option>
                         {SECTION_OPTIONS.map((section) => <option key={section} value={section}>{section}</option>)}
                       </select>
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Pass-out Year</label>
-                      <select value={profileData.batch_year} onChange={(e) => setProfileData({...profileData, batch_year: e.target.value})} className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 text-sm">
+                      <select value={profileData.batch_year} disabled={Boolean(lockedFields.batch_year)} title={lockedFields.batch_year ? "Ask an administrator to change this" : undefined} onChange={(e) => setProfileData({...profileData, batch_year: e.target.value})} className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 text-sm disabled:cursor-not-allowed disabled:bg-slate-50 dark:disabled:bg-slate-900 disabled:text-slate-500">
                         <option value="">Select year</option>
                         {PASS_OUT_YEAR_OPTIONS.map((year) => <option key={year} value={year}>{year}</option>)}
                       </select>

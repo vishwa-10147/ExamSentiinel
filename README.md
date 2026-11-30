@@ -365,6 +365,7 @@ together with known limitations. Please report vulnerabilities privately.
 | [Configuration](docs/CONFIGURATION.md) | Every environment variable; development vs production |
 | [Deployment](docs/DEPLOYMENT.md) | Choosing a target, releases, rollback, recovery |
 | [Campus server](deploy/campus/README.md) | One-server installation for a college |
+| [Desktop app](docs/DESKTOP_APP.md) | Windows, macOS and Ubuntu app with the same accounts; automatic updates; lab installation |
 | [Troubleshooting](docs/TROUBLESHOOTING.md) | Common problems and fixes |
 | [Architecture](docs/ARCHITECTURE.md) | Components, data model, request flow |
 | [Production readiness](docs/PRODUCTION_READINESS.md) | Rehearsal results, operator checklist, known limitations |

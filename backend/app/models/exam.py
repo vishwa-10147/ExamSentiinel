@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 import enum
 from typing import TYPE_CHECKING, List, Optional
 import uuid
-from sqlalchemy import DateTime, Enum, ForeignKey, Integer, String, Text, UniqueConstraint, Uuid
+from sqlalchemy import Boolean, DateTime, Enum, ForeignKey, Integer, String, Text, UniqueConstraint, Uuid
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.models.base import TimeStampedUUIDModel
 
@@ -116,6 +116,9 @@ class ExamEnrollment(TimeStampedUUIDModel):
         default=lambda: datetime.now(timezone.utc),
         nullable=False,
     )
+    # True when the candidate enrolled themselves in an open exam. Only staff-made enrollments
+    # (False) restrict an exam to a list of candidates (see app/api/exams.py).
+    self_enrolled: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0", nullable=False)
 
     __table_args__ = (
         UniqueConstraint("exam_id", "candidate_id", name="uq_exam_candidate_enrollment"),

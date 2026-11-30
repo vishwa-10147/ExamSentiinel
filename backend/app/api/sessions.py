@@ -399,7 +399,8 @@ async def save_session_answer(
     if not session:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Session not found")
 
-    if current_user.role == UserRole.CANDIDATE and session.candidate_id != current_user.id:
+    # Writes are the candidate's own: staff may view a session, never answer or submit in it.
+    if session.candidate_id != current_user.id:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
 
     # Freeze answers if submitted
@@ -499,7 +500,8 @@ async def submit_session(
     if not session:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Session not found")
 
-    if current_user.role == UserRole.CANDIDATE and session.candidate_id != current_user.id:
+    # Writes are the candidate's own: staff may view a session, never answer or submit in it.
+    if session.candidate_id != current_user.id:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
 
     if session.status == SessionStatus.SUBMITTED:

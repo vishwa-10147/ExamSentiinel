@@ -10,6 +10,7 @@ from app.api.deps import get_current_user, require_roles
 from app.core.database import get_db
 from app.models.compliance import AppealCase, ConsentRecord
 from app.models.review_case import ReviewCase
+from app.models.session import ExamSession
 from app.models.user import User, UserRole
 from app.schemas.compliance import AppealCreate, AppealResolve, ConsentCreate
 
@@ -31,9 +32,15 @@ async def create_consent(payload: ConsentCreate, db: AsyncSession = Depends(get_
 @router.post("/appeals", status_code=status.HTTP_201_CREATED)
 async def create_appeal(payload: AppealCreate, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
     original_reviewer_id = None
+    if payload.session_id:
+        own = (await db.execute(select(ExamSession.id).where(
+            ExamSession.id == payload.session_id, ExamSession.candidate_id == current_user.id,
+        ))).first()
+        if own is None:
+            raise HTTPException(status_code=404, detail="Exam session not found")
     if payload.review_case_id:
         review = (await db.execute(select(ReviewCase).where(ReviewCase.id == payload.review_case_id))).scalar_one_or_none()
-        if review is None:
+        if review is None or review.candidate_id != current_user.id:
             raise HTTPException(status_code=404, detail="Review case not found")
         original_reviewer_id = review.resolved_by or review.assigned_reviewer_id
     appeal = AppealCase(candidate_id=current_user.id, original_reviewer_id=original_reviewer_id, **payload.model_dump())
@@ -166,4 +173,4 @@ async def get_appeal(
             {"id": "t3", "time": "00:42:25", "type": "WARNING", "source": "Acoustic Sensor", "description": "Audio spike detected: 68dB ambient voice level."},
             {"id": "t4", "time": "01:10:05", "type": "INFO", "source": "Window Focus", "description": "Browser window regained focus."}
         ]
-    }
+    }

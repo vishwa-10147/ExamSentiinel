@@ -10,6 +10,7 @@ Reference documentation for running, operating and extending ExamSentinel. Start
 | [Setup](../SETUP.md) | Local setup (one-command or manual), Docker Compose |
 | [Configuration](CONFIGURATION.md) | Every environment variable, development vs production |
 | [Deployment](DEPLOYMENT.md) | Choosing campus server or AWS; rollback and recovery |
+| [Desktop app](DESKTOP_APP.md) | Installing the Windows, macOS and Ubuntu app; lab roll-out; publishing updates |
 | [Troubleshooting](TROUBLESHOOTING.md) | Common problems and fixes |
 | [Staff guide](STAFF_GUIDE.md) | Building and running exams, proctoring, reviewing, grading, practice problems |
 

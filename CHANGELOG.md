@@ -5,6 +5,29 @@ release are grouped by date. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Desktop 2.0.0] - 2026-11-30
+
+### Added
+- Desktop app for Windows, macOS and Ubuntu (`desktop/`): same accounts as the website,
+  camera access for the exam server only, automatic updates from GitHub releases, silent lab
+  installation. Release workflow `.github/workflows/desktop-release.yml`; guide `docs/DESKTOP_APP.md`.
+  The version is shown in the title bar and Help menu; Help offers check / download / restart-to-update.
+- `start-local.cmd lan`: this laptop serves other computers on the same network (it prints the address).
+
+### Security
+- Students can no longer read the question bank or the expected output of coding test cases
+  (`/api/questions`, `/api/questions/{id}/submit` are staff-only).
+- Exam details no longer list questions to students; students can view or self-enroll only in
+  exams open to them (published, same institution, not restricted to a candidate list).
+- Staff can no longer save answers, submit or run code inside a student's session.
+- Exam-page code runs are rate-limited and one-at-a-time like the practice runner.
+- Evidence uploads are size-, type- and state-checked and rate-limited; webcam analysis is rate-limited.
+- Students cannot change their sign-in email or, once set, their cohort fields; appeals only for their own sessions.
+
+### Fixed
+- Enrolling yourself in an open exam no longer hides it from every other student
+  (migration `018_enrollment_self_enrolled`).
+
 ## [1.0.0] - 2026-10-19
 
 First stable release. Same as 1.0.0-rc.1 except:

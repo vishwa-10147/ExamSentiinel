@@ -8,6 +8,8 @@ rem  ExamSentinel local launcher (SQLite + Piston code runner in Docker).
 rem    start-local.cmd           start everything (first run also installs and seeds)
 rem    start-local.cmd --seed    also re-run the seeders (idempotent)
 rem    start-local.cmd stop      stop the API, web app and code runner (data is kept)
+rem    start-local.cmd lan       serve other computers on this network too (this laptop is the
+rem                              server and database; open http://<this-laptop-IP>:3000 there)
 rem  Set NO_BROWSER=1 to skip opening the browser.
 rem ---------------------------------------------------------------------------
 
@@ -15,6 +17,26 @@ set "PY=%~dp0.venv\Scripts\python.exe"
 set "RESEED=0"
 if /i "%~1"=="--seed" set "RESEED=1"
 if /i "%~1"=="stop" goto :stop
+set "BIND=127.0.0.1"
+set "HOST_NAME=localhost"
+if /i "%~1"=="lan" (
+    rem The laptop's address on the local network (the first active IPv4 address with a gateway).
+    for /f "usebackq delims=" %%i in (`powershell -NoProfile -Command "(Get-NetIPConfiguration | Where-Object { $_.IPv4DefaultGateway -and $_.NetAdapter.Status -eq 'Up' } | Select-Object -First 1).IPv4Address.IPAddress"`) do set "HOST_NAME=%%i"
+    if "!HOST_NAME!"=="localhost" (
+        echo [ERROR] No network address found. Connect to Wi-Fi or a LAN first.
+        goto :fail
+    )
+    set "BIND=0.0.0.0"
+    rem These override backend\.env and frontend\.env.local for this run only.
+    set "NEXT_PUBLIC_API_URL=http://!HOST_NAME!:8000"
+    set "NEXT_PUBLIC_SITE_URL=http://!HOST_NAME!:3000"
+    set "CORS_ORIGINS=http://localhost:3000,http://127.0.0.1:3000,http://!HOST_NAME!:3000"
+    call :port_in_use 8000
+    if "!IN_USE!"=="1" (
+        echo [ERROR] ExamSentinel is already running for this computer only. Run  start-local.cmd stop  first.
+        goto :fail
+    )
+)
 
 echo ====================================================
 echo      ExamSentinel - starting locally
@@ -106,7 +128,7 @@ call :port_in_use 8000
 if "!IN_USE!"=="1" (
     echo       Port 8000 already in use - assuming the backend is running
 ) else (
-    start "ExamSentinel Backend" /D "%~dp0backend" cmd /k ""%PY%" -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload"
+    start "ExamSentinel Backend" /D "%~dp0backend" cmd /k ""%PY%" -m uvicorn app.main:app --host !BIND! --port 8000 --reload"
 )
 "%PY%" -c "import sys,time,urllib.request as u;exec('for _ in range(90):\n try:\n  u.urlopen(\'http://localhost:8000/api/health/live\',timeout=2);sys.exit(0)\n except Exception:\n  time.sleep(1)\nsys.exit(1)')"
 if errorlevel 1 (
@@ -133,7 +155,7 @@ call :port_in_use 3000
 if "!IN_USE!"=="1" (
     echo       Port 3000 already in use - assuming the frontend is running
 ) else (
-    start "ExamSentinel Frontend" /D "%~dp0frontend" cmd /k "npm run dev"
+    start "ExamSentinel Frontend" /D "%~dp0frontend" cmd /k "npm run dev -- -H !BIND!"
 )
 "%PY%" -c "import sys,time,urllib.request as u;exec('for _ in range(120):\n try:\n  u.urlopen(\'http://localhost:3000/auth/login\',timeout=5);sys.exit(0)\n except Exception:\n  time.sleep(1)\nsys.exit(1)')"
 if errorlevel 1 (
@@ -142,13 +164,23 @@ if errorlevel 1 (
     echo       Ready
 )
 
+set "APP_URL=http://!HOST_NAME!:3000"
+set "LAN_MODE=!BIND!"
 rem Leave the delayed-expansion scope so "!" in the password below prints literally.
-endlocal
+endlocal & set "APP_URL=%APP_URL%" & set "LAN_MODE=%LAN_MODE%"
 echo.
 echo ====================================================
 echo  ExamSentinel is running
-echo    App       http://localhost:3000
+echo    App       %APP_URL%
 echo    API docs  http://localhost:8000/docs
+if "%LAN_MODE%"=="0.0.0.0" (
+    echo.
+    echo  Other computers on this network: open %APP_URL%
+    echo  ^(in the desktop app: File ^> Change server ^> %APP_URL%^).
+    echo  Use the same address on this laptop too - not localhost - so sign-in cookies match.
+    echo  If they cannot connect, allow the ports once in an Administrator prompt:
+    echo    netsh advfirewall firewall add rule name="ExamSentinel" dir=in action=allow protocol=TCP localport=3000,8000 profile=private
+)
 echo.
 echo  Demo logins (development only), password: DemoPass123!
 echo    admin@sentinel.edu      Admin
@@ -158,7 +190,7 @@ echo    candidate@sentinel.edu  Candidate
 echo.
 echo  Stop everything with  start-local.cmd stop
 echo ====================================================
-if not "%NO_BROWSER%"=="1" start "" "http://localhost:3000/auth/login"
+if not "%NO_BROWSER%"=="1" start "" "%APP_URL%/auth/login"
 exit /b 0
 
 :stop
