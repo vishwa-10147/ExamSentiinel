@@ -82,7 +82,17 @@ async def get_admin_settings(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_roles([UserRole.ADMIN])),
 ):
-    return _to_response(await _get_institution(current_user, db))
+    # Read-only. Assigning the admin to an institution here (as saving does) silently scoped every
+    # exam they created afterwards to it, hiding those exams from candidates without one.
+    if current_user.institution_id:
+        institution = await db.get(Institution, current_user.institution_id)
+        if institution is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Institution not found")
+    else:
+        institution = (await db.execute(select(Institution).limit(1))).scalars().first()
+        if institution is None:
+            institution = Institution(name="Default Sentinel Institution", settings=DEFAULT_SETTINGS)
+    return _to_response(institution)
 
 
 @router.put("", response_model=AdminSettingsResponse)

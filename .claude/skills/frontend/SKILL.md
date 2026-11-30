@@ -1,6 +1,6 @@
 ---
 name: frontend
-description: Conventions for the ExamSentinel Next.js 14 frontend — pages, API calls, auth/roles, Monaco, styling and verification. Use before adding or changing anything under frontend/.
+description: Conventions for the ExamSentinel Next.js 15 frontend — pages, API calls, auth/roles, Monaco, styling and verification. Use before adding or changing anything under frontend/.
 allowed-tools: Bash, Read, Edit
 ---
 
