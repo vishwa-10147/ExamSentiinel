@@ -241,8 +241,8 @@ class EmailService:
 
         reason = (
             f"SMTP Email blocked across ports {ports_to_try} ({last_error}). "
-            "Render Free Tier blocks raw SMTP ports 465/587. "
-            "To enable live emails on Render, add BREVO_API_KEY (from https://brevo.com) to Render environment variables."
+            "Some hosts block outgoing SMTP ports 465/587; set an HTTP e-mail provider instead "
+            "(RESEND_API_KEY, BREVO_API_KEY or SENDGRID_API_KEY)."
         )
         logger.error(reason)
         return False, reason

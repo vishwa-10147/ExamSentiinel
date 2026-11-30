@@ -7,7 +7,7 @@
 #   <command>  run any other command, e.g. `python seed_practice.py`
 #
 # RUN_MIGRATIONS_ON_START=true runs `migrate` before serving — only for
-# single-instance setups (Render, one EC2 host), never with several replicas.
+# single-instance setups (one server or EC2 host), never with several replicas.
 set -e
 
 migrate() {

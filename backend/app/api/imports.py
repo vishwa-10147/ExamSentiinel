@@ -10,6 +10,7 @@ from sqlalchemy import select
 
 from app.api.deps import get_current_user, require_roles
 from app.core.database import get_db
+from app.services import sso_service
 from app.models.question import Question, QuestionType, ExamQuestion
 from app.models.user import User, UserRole
 from app.services.roll_parser import default_parser
@@ -121,7 +122,7 @@ async def import_students(
                     user.full_name,
                     user.email,
                     temporary_password,
-                    "https://examsentinel-frontend.onrender.com/auth/login",
+                    f"{sso_service.frontend_url()}/auth/login",
                 ),
                 f"Hello {user.full_name}, your ExamSentinel account has been created. "
                 f"Temporary password: {temporary_password}",

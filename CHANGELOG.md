@@ -5,6 +5,16 @@ release are grouped by date. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Removed
+- The Render deployment (`render.yaml`) and the Render frontend from the default CORS origins.
+  Supported deployments: a campus server (`deploy/campus/`) or AWS (`docs/AWS_DEPLOYMENT.md`).
+
+### Fixed
+- Welcome e-mails for imported students linked to the Render demo site whatever server sent
+  them; they now link to this deployment's frontend (`FRONTEND_URL`, else the first CORS origin).
+
 ## [2.0.2] - 2026-11-30
 
 ### Security
