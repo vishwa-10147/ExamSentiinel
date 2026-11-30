@@ -60,3 +60,24 @@ async def test_csv_import_with_no_valid_rows_explains_why(async_client: AsyncCli
                                 files={"file": ("q.csv", b"title,type,options,correct_answer\nX,mcq,a,a\n", "text/csv")})
     assert r.status_code == 400
     assert "line 2" in r.json()["detail"]
+
+
+async def test_imported_students_get_a_sign_in_link_to_this_deployment(async_client: AsyncClient, seed_users, monkeypatch):
+    # The welcome e-mail used to link to a hard-coded demo host whatever server sent it.
+    from app.services.email_service import EmailService
+    sent: list[str] = []
+
+    async def fake_send(self, to, subject, html_body, text_body=""):
+        sent.append(html_body)
+        return True
+
+    monkeypatch.setattr(EmailService, "configured", property(lambda self: True))
+    monkeypatch.setattr(EmailService, "send", fake_send)
+    monkeypatch.setenv("FRONTEND_URL", "https://exams.example.edu")
+    csv_body = b"email,full_name,roll_number\nimported.one@example.edu,Imported One,21CS001\n"
+    r = await async_client.post("/api/imports/students", headers=auth_header(_admin(seed_users)),
+                                files={"file": ("students.csv", csv_body, "text/csv")})
+    assert r.status_code == 200, r.text
+    assert r.json()["imported"] == 1
+    assert "https://exams.example.edu/auth/login" in sent[0]
+    assert "onrender.com" not in sent[0]
