@@ -39,6 +39,17 @@ Reference documentation for running, operating and extending ExamSentinel. Start
 |---|---|
 | [Contributing](CONTRIBUTING.md) | Workflow, engineering rules and review checklist |
 
+## Project reports
+
+Word and PDF reports written during the project (snapshots; the Markdown documents above are
+the maintained reference).
+
+| Document | Description |
+|---|---|
+| [Documentation (Word)](Documentation_ExamSentinel.docx) · [PDF](Documentation_ExamSentinel.pdf) | Full project documentation |
+| [Project report](ExamSentinel_Project_Report.docx) | Project report |
+| [Report 10-10-26](report_10-10-26.docx) · [Report 11-10-26](report_11-10-26.docx) | Progress reports |
+
 ## Planning archive
 
 The [`planning/`](planning/) folder keeps the original product brief, plan, prompt, feature

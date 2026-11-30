@@ -84,3 +84,7 @@ Thumbs.db
 !.env.example
 !.env.production.example
 _to_delete/
+# Generated or downloaded locally, not part of the project
+runs/
+weights/
+claude-code-best-practice-main/
