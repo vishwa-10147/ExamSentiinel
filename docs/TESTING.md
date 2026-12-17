@@ -25,7 +25,7 @@ the code-execution sandbox, browser tests with Playwright, and a live end-to-end
 | Browser | `frontend/tests/*.spec.ts` | Running frontend and backend (with seeded data) for the role journeys and the all-pages check |
 | End to end | `scripts/e2e_roles_smoke.py` | Running backend with seeded data and Piston |
 | Several API processes | `scripts/multi_process_check.py --a URL --b URL` | Two API processes sharing PostgreSQL and Redis |
-| Static checks | `tsc`, `next lint`, `next build` | Node.js |
+| Static checks | `tsc`, `npm run lint` (ESLint), `next build` | Node.js |
 | Theme check | `python frontend/scripts/add-dark-variants.py --check` (CI); `node frontend/scripts/theme-audit.mjs` for screenshots of every page in light and dark mode | Python; running stack for the screenshots |
 
 ## Running the tests
@@ -43,7 +43,7 @@ cd backend
 # Frontend static checks
 cd frontend
 npx tsc --noEmit
-npx next lint
+npm run lint
 
 # Browser tests against a running dev server
 PLAYWRIGHT_BASE_URL=http://localhost:3000 npx playwright test
@@ -90,12 +90,12 @@ Without `PLAYWRIGHT_BASE_URL`, Playwright starts its own dev server on port 3110
 
 ## Latest results
 
-Recorded on 2026-10-16 on Windows 11 with the execution engine running, so no real-engine test
-was skipped. Re-run the suites after any change rather than relying on these figures.
+Recorded on Windows 11 with the execution engine running, so no real-engine test was skipped:
+the backend suite on 2026-12-16, the other suites on 2026-10-16. Re-run the suites after any change rather than relying on these figures.
 
 | Suite | Result |
 |---|---|
-| Backend | **669 passed**, 0 failed, 0 skipped |
+| Backend | **686 passed**, 0 failed, 0 skipped |
 | Browser | **39 passed** against the development server and against the Docker Compose stack; **34 passed** against the production build on the rehearsal and campus stacks (the specs that need development data are excluded there) |
 | All pages | passed (every page per role) |
 | End to end | **73 / 73** steps passed, against the development servers and the Docker Compose stack |

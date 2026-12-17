@@ -311,8 +311,8 @@ for the full index and authoring guide.
 | Browser | `cd frontend && npx playwright test` | Route protection, role journeys, every page per role, exam resilience and accessibility |
 | End to end | `python scripts/e2e_roles_smoke.py` | Full exam lifecycle against running servers |
 
-Latest results recorded on 2026-10-16: backend 669 passed, 0 skipped (with the engine running);
-Playwright 39 passed; end to end 73 of 73 steps. Real-engine tests are skipped when the engine is
+Latest results: backend 686 passed, 0 skipped, with the engine running (2026-12-16);
+Playwright 39 passed and end to end 73 of 73 steps (2026-10-16). Real-engine tests are skipped when the engine is
 not reachable, and skipped is reported as skipped. Details: [Testing](docs/TESTING.md).
 
 ## Code quality and CI

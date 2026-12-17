@@ -26,7 +26,7 @@ tests run instead of being skipped.
 3. Run the checks:
    ```bash
    cd backend && ../.venv/bin/python -m pytest -q -p no:cacheprovider   # Windows: ..\.venv\Scripts\python
-   cd frontend && npx tsc --noEmit && npx next lint
+   cd frontend && npx tsc --noEmit && npm run lint
    ```
    For user-facing changes, also run the Playwright suite (see [Testing](TESTING.md)).
 4. Open a pull request against `main` using the pull request template. CI runs the backend tests,

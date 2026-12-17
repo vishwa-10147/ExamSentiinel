@@ -5,6 +5,18 @@ release are grouped by date. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Security
+- DOMPurify upgraded to 3.5.1 (GHSA-qm7q-q8h9-jg8q, GHSA-hrxw-jjj6-2g2j). The code editor
+  (Monaco) pins its own copy at 3.4.17, so an npm override makes it use the patched version too.
+
+### Added
+- IEEE conference paper (`docs/paper/`) and the scripts that produced its results (`scripts/paper/`).
+
+### Changed
+- Documentation: current test counts (backend 686) and `npm run lint` in place of `next lint`.
+
 ## [2.0.2] - 2026-11-30
 
 ### Security
